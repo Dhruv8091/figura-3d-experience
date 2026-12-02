@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FIGURA — Investor Experience</title>
+<style>
+  :root { --green:#0B2F24; --deep:#04150F; --gold:#C9A44A; --gold2:#E6CB86; --ivory:#F4F0E6; --serif: Georgia, "Times New Roman", serif; --sans: "Aptos", "Segoe UI", "Helvetica Neue", Arial, sans-serif; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; background:var(--deep); color:var(--ivory); font-family:var(--sans); overflow:hidden; user-select:none; -webkit-font-smoothing:antialiased; }
+  #scene { position:fixed; inset:0; width:100vw; height:100vh; display:block; }
+  button { font:inherit; color:inherit; cursor:pointer; }
+
+  /* vignette */
+  #vignette { position:fixed; inset:0; pointer-events:none; background: radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(2,10,8,0.55) 100%); }
+  #topshade { position:fixed; left:0; right:0; top:0; height:110px; pointer-events:none; background:linear-gradient(180deg, rgba(3,14,11,.78), rgba(3,14,11,0)); opacity:0; transition:opacity .8s; z-index:5; }
+  body.touring #topshade { opacity:1; } body.nohud #topshade { opacity:0; }
+
+  /* intro */
+  #intro { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:24px;
+    background: radial-gradient(ellipse at 50% 45%, rgba(6,32,26,0.55), rgba(3,14,11,0.92) 70%); transition: opacity 1.4s ease, visibility 1.4s; z-index:20; }
+  #intro.gone { opacity:0; visibility:hidden; pointer-events:none; }
+  #intro .mark { width:84px; height:84px; opacity:0; transform:translateY(8px); animation: rise 1.4s .2s ease forwards; }
+  #intro .eyebrow { margin-top:28px; letter-spacing:.42em; font-size:12px; color:var(--gold); opacity:0; animation: rise 1.2s .5s ease forwards; }
+  #intro h1 { margin:14px 0 0; font-family:var(--serif); font-weight:400; font-size:clamp(44px,8vw,96px); letter-spacing:.32em; padding-left:.32em; color:var(--gold2); opacity:0; animation: rise 1.4s .7s ease forwards; }
+  #intro .tag { font-family:var(--serif); font-style:italic; font-size:clamp(18px,2.2vw,24px); margin-top:6px; opacity:0; animation: rise 1.2s 1s ease forwards; }
+  #intro .rule { width:120px; height:1px; background:linear-gradient(90deg,transparent,var(--gold),transparent); margin:26px auto; opacity:0; animation: rise 1s 1.15s ease forwards; }
+  #intro .sub { font-size:15px; letter-spacing:.06em; color:rgba(244,240,230,.82); opacity:0; animation: rise 1s 1.25s ease forwards; }
+  #btn-begin { margin-top:34px; padding:14px 34px; border-radius:999px; border:1px solid var(--gold); background:rgba(201,164,74,.12); letter-spacing:.2em; font-size:13px; text-transform:uppercase; color:var(--gold2);
+    transition: background .3s, color .3s; opacity:0; animation: rise 1s 1.45s ease forwards; }
+  #btn-begin:hover:not(:disabled) { background:var(--gold); color:#06201A; }
+  #btn-begin:disabled { opacity:.5; cursor:wait; }
+  #intro .keys { margin-top:22px; font-size:12px; color:rgba(244,240,230,.55); letter-spacing:.04em; opacity:0; animation: rise 1s 1.6s ease forwards; }
+  #intro .note { position:absolute; bottom:22px; left:16px; right:16px; font-size:11.5px; color:rgba(244,240,230,.45); letter-spacing:.02em; }
+  kbd { font-family:var(--sans); border:1px solid rgba(201,164,74,.5); border-bottom-width:2px; border-radius:4px; padding:1px 6px; font-size:11px; color:var(--gold2); }
+  @keyframes rise { to { opacity:1; transform:none; } }
+
+  /* HUD */
+  .hud { position:fixed; z-index:10; transition: opacity .8s ease; opacity:0; pointer-events:none; }
+  body.touring .hud { opacity:1; pointer-events:auto; }
+  body.nohud .hud { opacity:0 !important; pointer-events:none !important; }
+  #brand { top:22px; left:26px; display:flex; align-items:center; gap:14px; }
+  #brand svg { width:30px; height:30px; flex:none; }
+  #brand .word { font-family:var(--serif); letter-spacing:.32em; color:var(--gold2); font-size:15px; }
+  #brand .sep { width:1px; height:34px; background:rgba(201,164,74,.45); }
+  #chapter { opacity:0; transform:translateY(6px); }
+  #chapter.show { animation: rise .9s .15s ease forwards; }
+  #room { font-size:11px; letter-spacing:.28em; text-transform:uppercase; color:var(--gold); }
+  #title { font-family:var(--serif); font-size:20px; margin-top:3px; text-shadow: 0 1px 12px rgba(0,0,0,.6); }
+  #count { position:fixed; top:26px; right:28px; font-size:12px; letter-spacing:.2em; color:rgba(244,240,230,.7); }
+  #concept { position:fixed; top:50px; right:28px; font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:var(--gold2); border:1px solid rgba(201,164,74,.55); padding:5px 10px; border-radius:999px; background:rgba(4,21,15,.55); opacity:0; transition:opacity .6s; }
+  #concept.on { opacity:1; }
+
+  #bar { left:0; right:0; bottom:0; padding:18px 26px 20px; display:flex; align-items:center; gap:18px;
+    background: linear-gradient(0deg, rgba(3,14,11,.78), rgba(3,14,11,0)); }
+  #progress { flex:1; display:flex; align-items:center; gap:4px; min-width:0; }
+  .dot { position:relative; flex:1; height:22px; border:0; background:none; padding:0; }
+  .dot::before { content:""; position:absolute; left:0; right:0; top:10px; height:2px; background:rgba(244,240,230,.22); border-radius:2px; transition: background .4s, height .4s, top .4s; }
+  .dot.gap { margin-left:10px; }
+  .dot.past::before { background:rgba(201,164,74,.55); }
+  .dot.on::before { background:var(--gold2); height:4px; top:9px; box-shadow:0 0 10px rgba(230,203,134,.6); }
+  .dot:hover::before { background:var(--gold); }
+  .tip { position:absolute; bottom:28px; left:50%; transform:translateX(-50%); white-space:nowrap; background:rgba(4,21,15,.92); border:1px solid rgba(201,164,74,.45); padding:7px 12px; border-radius:8px; font-size:12px; opacity:0; pointer-events:none; transition:opacity .2s; }
+  .tip em { display:block; font-style:normal; font-size:10px; letter-spacing:.2em; text-transform:uppercase; color:var(--gold); margin-bottom:2px; }
+  .dot:hover .tip { opacity:1; }
+  .dot:first-child .tip { left:0; transform:none; } .dot:last-child .tip { left:auto; right:0; transform:none; }
+  .ctrl { display:flex; gap:8px; flex:none; }
+  .ctrl button { height:36px; min-width:36px; padding:0 14px; border-radius:999px; border:1px solid rgba(201,164,74,.45); background:rgba(4,21,15,.6); font-size:12px; letter-spacing:.08em; color:var(--ivory); backdrop-filter: blur(6px); transition: background .25s, border-color .25s; }
+  .ctrl button:hover { border-color:var(--gold); background:rgba(201,164,74,.18); }
+  .ctrl button.active { background:var(--gold); color:#06201A; border-color:var(--gold); }
+  .ctrl .arrow { padding:0; width:40px; font-size:16px; }
+  #hint { position:fixed; left:26px; bottom:66px; font-size:11.5px; color:rgba(244,240,230,.6); letter-spacing:.03em; transition: opacity 1s; }
+  body.touring #hint { animation: fadeHint 1s 12s forwards; }
+  @keyframes fadeHint { to { opacity:0; } }
+
+  #labels { position:fixed; inset:0; pointer-events:none; opacity:0; transition:opacity .6s; z-index:9; }
+  #labels.on { opacity:1; }
+  #labels.on .rlabel { pointer-events:auto; }
+  .rlabel { position:absolute; left:0; top:0; padding:9px 16px; border-radius:999px; border:1px solid var(--gold); background:rgba(4,21,15,.82); color:var(--gold2); font-size:12px; letter-spacing:.16em; text-transform:uppercase; white-space:nowrap; transition: background .2s, color .2s; }
+  .rlabel:hover { background:var(--gold); color:#06201A; }
+
+  #toast { position:fixed; left:50%; top:22px; transform:translate(-50%,-10px); background:rgba(4,21,15,.9); border:1px solid rgba(201,164,74,.5); padding:9px 16px; border-radius:999px; font-size:12.5px; opacity:0; transition: all .4s; z-index:30; pointer-events:none; }
+  #toast.on { opacity:1; transform:translate(-50%,0); }
+  #stats { position:fixed; right:12px; bottom:70px; font: 11px ui-monospace, Consolas, monospace; color:#9fd; background:rgba(0,0,0,.5); padding:4px 8px; border-radius:6px; display:none; z-index:30; }
+  #stats.on { display:block; }
+
+  @media (max-width: 760px) {
+    #brand { left:16px; top:16px; gap:10px; } #brand .word, #brand .sep { display:none; }
+    #title { font-size:16px; } #count { right:16px; top:18px; } #concept { right:16px; top:40px; }
+    #bar { padding:12px 16px 14px; flex-wrap:wrap; gap:10px; } #progress { flex-basis:100%; order:2; }
+    .ctrl { width:100%; justify-content:space-between; } .ctrl button { padding:0 10px; font-size:11px; }
+    #btn-quality { display:none; } #hint { display:none; }
+  }
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<div id="vignette"></div><div id="topshade"></div>
+
+<section id="intro">
+  <svg class="mark" viewBox="0 0 100 100" aria-hidden="true">
+    <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#B8913A"/><stop offset=".45" stop-color="#E9CF8C"/><stop offset=".7" stop-color="#C9A44A"/><stop offset="1" stop-color="#A47F2E"/></linearGradient></defs>
+    <path fill="url(#g)" d="M16 100V24Q16 0 42 0H98L80 19H42Q36 19 36 27V100Z M46 37H86L70 55H46Z"/>
+  </svg>
+  <div class="eyebrow">INVESTOR PRESENTATION · 2027 EXPANSION PITCH</div>
+  <h1>FIGURA</h1>
+  <div class="tag">An Art of making Luxury</div>
+  <div class="rule"></div>
+  <div class="sub">Tailored luxury packaging &nbsp;·&nbsp; Quality • Sustainable • Luxury</div>
+  <button id="btn-begin" disabled>Preparing experience…</button>
+  <div class="keys"><kbd>→</kbd> / clicker to advance &nbsp; <kbd>←</kbd> back &nbsp; <kbd>M</kbd> overview &nbsp; <kbd>F</kbd> fullscreen &nbsp; <kbd>H</kbd> hide interface</div>
+  <div class="note">Environments are conceptual visualisations. All company information and figures are taken from the FIGURA 2027 investor deck; financials are an illustrative base case, not historical results.</div>
+</section>
+
+<header id="brand" class="hud">
+  <svg viewBox="0 0 100 100" aria-hidden="true"><path fill="#D8B866" d="M16 100V24Q16 0 42 0H98L80 19H42Q36 19 36 27V100Z M46 37H86L70 55H46Z"/></svg>
+  <span class="word">FIGURA</span><span class="sep"></span>
+  <div id="chapter"><div id="room"></div><div id="title"></div></div>
+</header>
+<div id="count" class="hud"></div>
+<div id="concept" class="hud">Concept visualisation</div>
+<div id="hint" class="hud"><kbd>→</kbd> next &nbsp;<kbd>←</kbd> back &nbsp;<kbd>M</kbd> overview &nbsp;<kbd>A</kbd> autoplay &nbsp;<kbd>H</kbd> hide interface</div>
+<nav id="bar" class="hud">
+  <div id="progress"></div>
+  <div class="ctrl">
+    <button id="btn-prev" class="arrow" title="Previous (←)">‹</button>
+    <button id="btn-next" class="arrow" title="Next (→)">›</button>
+    <button id="btn-overview" title="Overview (M)">Overview</button>
+    <button id="btn-auto" title="Autoplay (A)">Autoplay</button>
+    <button id="btn-quality" title="Quality (Q)">Balanced</button>
+    <button id="btn-fs" title="Fullscreen (F)">⤢</button>
+  </div>
+</nav>
+<div id="labels"></div>
+<div id="toast"></div>
+<div id="stats"></div>
+<!--APP-->
+</body>
+</html>
