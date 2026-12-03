@@ -51,7 +51,7 @@ renderer.toneMappingExposure = 1.0;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-setAniso(Math.min(8, renderer.capabilities.getMaxAnisotropy()));
+setAniso(Math.min(16, renderer.capabilities.getMaxAnisotropy()));   // crisper text on screens seen at an angle
 
 const scene = new THREE.Scene();
 const pmrem = new THREE.PMREMGenerator(renderer);
@@ -80,14 +80,19 @@ composer.addPass(new OutputPass());
 
 // ------------------------------------------------------------------ quality
 const QUALITY = {
-  high: { dpr: Math.min(2, devicePixelRatio), shadow: 4096, bloom: true, ao: true, shadowEvery: 1, label: 'High' },
-  balanced: { dpr: Math.min(1.25, devicePixelRatio), shadow: 2048, bloom: true, ao: true, shadowEvery: 2, label: 'Balanced' },
-  performance: { dpr: 1, shadow: 1024, bloom: false, ao: false, shadowEvery: 0, label: 'Performance' }
+  // every preset renders at the display's native pixel density (up to 2x) so text and edges stay sharp;
+  // speed is gained by dropping effects, not resolution
+  // maxDpr caps the display's *current* pixel density (read live, so zoom / monitor changes stay sharp)
+  high: { maxDpr: 2, shadow: 4096, bloom: true, ao: true, shadowEvery: 1, label: 'High' },
+  balanced: { maxDpr: 2, shadow: 2048, bloom: true, ao: true, shadowEvery: 2, label: 'Balanced' },
+  performance: { maxDpr: 1.5, shadow: 2048, bloom: true, ao: false, shadowEvery: 0, label: 'Performance' }
 };
-let quality = 'balanced';
+let quality = 'balanced', appliedDpr = 0;
+const targetDpr = () => Math.min(QUALITY[quality].maxDpr, window.devicePixelRatio || 1);
 function applyQuality(q) {
   quality = q; const Q = QUALITY[q];
-  renderer.setPixelRatio(Q.dpr); composer.setPixelRatio(Q.dpr);
+  appliedDpr = targetDpr();
+  renderer.setPixelRatio(appliedDpr); composer.setPixelRatio(appliedDpr);
   bloom.enabled = Q.bloom; ao.enabled = Q.ao;
   if (R.sun.shadow.mapSize.x !== Q.shadow) { R.sun.shadow.mapSize.set(Q.shadow, Q.shadow); R.sun.shadow.map?.dispose(); R.sun.shadow.map = null; }
   renderer.shadowMap.needsUpdate = true;
@@ -334,7 +339,8 @@ function frame() {
   else { renderer.shadowMap.autoUpdate = false; if (++shadowFrame % Q.shadowEvery === 0) renderer.shadowMap.needsUpdate = true; }
   renderer.info.reset();
   if (innerWidth >= 2 && innerHeight >= 2) {
-    if (camera.aspect !== innerWidth / innerHeight) resize();   // catches size changes that fired no resize event
+    if (targetDpr() !== appliedDpr) { const keepAo = ao.enabled; applyQuality(quality); ao.enabled = keepAo; }   // zoom / moved to another screen
+    else if (camera.aspect !== innerWidth / innerHeight) resize();   // catches size changes that fired no resize event
     composer.render(dt);
   }
   // fps + auto quality fallback
@@ -343,7 +349,12 @@ function frame() {
   // ignore stalls (hidden / backgrounded window) so they never trigger a quality downgrade
   if (mode !== 'intro' && !perfCheck.done && raw < 0.25 && document.visibilityState === 'visible') {
     perfCheck.t += raw; perfCheck.n++;
-    if (perfCheck.t > 4) { perfCheck.done = true; const fps = perfCheck.n / perfCheck.t; if (fps < 32 && quality !== 'performance') { applyQuality('performance'); toast('Switched to Performance quality for smooth motion (press Q to change)'); } }
+    // two-step fallback: first switch off ambient occlusion (keeps full sharpness), then Performance only if still slow
+    if (perfCheck.t > 4) {
+      const fps = perfCheck.n / perfCheck.t;
+      if (fps < 40 && ao.enabled && !perfCheck.aoDropped) { ao.enabled = false; perfCheck.aoDropped = true; perfCheck.t = 0; perfCheck.n = 0; }
+      else { perfCheck.done = true; if (fps < 30 && quality !== 'performance') { applyQuality('performance'); toast('Switched to Performance quality for smooth motion (press Q to change)'); } }
+    }
   }
   requestAnimationFrame(frame);
 }
